@@ -35,7 +35,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // swagger
 builder.Services.AddSwaggerGen(options =>
 {
-    options.SwaggerDoc("v1.1.1", new OpenApiInfo { Title = "Football Stats API", Version = "v1.1.1" });
+    options.SwaggerDoc("v1.1.2", new OpenApiInfo { Title = "Football Stats API", Version = "v1.1.2" });
 
     // enable jwt authentication in swagger
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -89,7 +89,7 @@ app.UseSwagger();
 // update swagger ui version
 app.UseSwaggerUI(options =>
 {
-    options.SwaggerEndpoint("/swagger/v1.1.1/swagger.json", "Football Stats API v1.1.1");
+    options.SwaggerEndpoint("/swagger/v1.1.2/swagger.json", "Football Stats API v1.1.2");
 });
 
 app.UseHttpsRedirection();
