@@ -170,6 +170,55 @@ namespace FootballApi.Controllers
         {
             return await _context.players.ToListAsync();
         }
+        [HttpGet("GetPersonNationalities")]
+        public async Task<ActionResult<IEnumerable<PersonNationalityDto>>> GetPersonNationalities()
+        {
+            var coaches = await _context.coaches
+                .Where(c => !string.IsNullOrWhiteSpace(c.CountryCode) || !string.IsNullOrWhiteSpace(c.Country))
+                .Select(c => new
+                {
+                    c.FirstName,
+                    c.LastName,
+                    c.Country,
+                    c.CountryCode
+                })
+                .ToListAsync();
+
+            var players = await _context.players
+                .Where(p => !string.IsNullOrWhiteSpace(p.CountryCode) || !string.IsNullOrWhiteSpace(p.Country))
+                .Select(p => new
+                {
+                    p.FirstName,
+                    p.LastName,
+                    p.Country,
+                    p.CountryCode
+                })
+                .ToListAsync();
+
+            var map = new Dictionary<string, PersonNationalityDto>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var person in coaches.Concat(players))
+            {
+                var fullName = string.Join(" ", new[] { person.FirstName?.Trim(), person.LastName?.Trim() }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                if (string.IsNullOrWhiteSpace(fullName))
+                    continue;
+
+                if (!map.TryGetValue(fullName, out var existing) ||
+                    (string.IsNullOrWhiteSpace(existing.CountryCode) && !string.IsNullOrWhiteSpace(person.CountryCode)))
+                {
+                    map[fullName] = new PersonNationalityDto
+                    {
+                        FullName = fullName,
+                        Country = person.Country?.Trim(),
+                        CountryCode = person.CountryCode?.Trim()
+                    };
+                }
+            }
+
+            return Ok(map.Values.OrderBy(p => p.FullName).ToList());
+        }
         [HttpGet("GetPlayersByName")]
         public async Task<ActionResult<IEnumerable<Player>>> GetPlayersByName(String lastName)
         {
