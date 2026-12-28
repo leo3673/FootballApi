@@ -180,4 +180,33 @@ public class FootballControllerTests
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Equal("Api and db warmed", ok.Value);
     }
+
+    [Fact]
+    public async Task GetPersonNationalities_ReturnsDeduplicatedCoachesAndPlayers()
+    {
+        var (context, connection) = TestHelper.CreateInMemoryDb();
+        await using var _ = context;
+        await using var __ = connection;
+
+        context.clubs.Add(new Club { ClubID = 1, ClubName = "Arsenal", Abbreviation = "ARS", LeagueId = 1 });
+        context.coaches.AddRange(
+            new Coach { CoachID = 1, FirstName = "Pep", LastName = "Guardiola", Country = "Spain", CountryCode = "ES", ClubID = 1, LeagueId = 1 },
+            new Coach { CoachID = 2, FirstName = "No", LastName = "Country", Country = null, CountryCode = null, ClubID = 1, LeagueId = 1 }
+        );
+        context.players.AddRange(
+            new Player { PlayerID = 1, FirstName = "Bukayo", LastName = "Saka", Country = "England", CountryCode = "GB", ClubID = 1, Season = "2024-2025" },
+            new Player { PlayerID = 2, FirstName = "Bukayo", LastName = "Saka", Country = "England", CountryCode = "GB", ClubID = 1, Season = "2025-2026" }
+        );
+        await context.SaveChangesAsync();
+
+        var controller = new FootballController(context, new StubLeagueService([]), TestHelper.CreateMapper());
+
+        var result = await controller.GetPersonNationalities();
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var people = Assert.IsAssignableFrom<IEnumerable<PersonNationalityDto>>(ok.Value).ToList();
+        Assert.Equal(2, people.Count);
+        Assert.Contains(people, p => p.FullName == "Pep Guardiola" && p.CountryCode == "ES");
+        Assert.Contains(people, p => p.FullName == "Bukayo Saka" && p.CountryCode == "GB");
+    }
 }
