@@ -209,4 +209,50 @@ public class FootballControllerTests
         Assert.Contains(people, p => p.FullName == "Pep Guardiola" && p.CountryCode == "ES");
         Assert.Contains(people, p => p.FullName == "Bukayo Saka" && p.CountryCode == "GB");
     }
+
+    [Fact]
+    public async Task GetMatchesByLeagueId_OrdersNewestFirstAndAppliesFilters()
+    {
+        var (context, connection) = TestHelper.CreateInMemoryDb();
+        await using var _ = context;
+        await using var __ = connection;
+
+        context.clubs.AddRange(
+            new Club { ClubID = 1, ClubName = "Arsenal", Abbreviation = "ARS", LeagueId = 1 },
+            new Club { ClubID = 2, ClubName = "Chelsea", Abbreviation = "CHE", LeagueId = 1 },
+            new Club { ClubID = 3, ClubName = "Liverpool", Abbreviation = "LIV", LeagueId = 1 },
+            new Club { ClubID = 4, ClubName = "Barcelona", Abbreviation = "BAR", LeagueId = 2 }
+        );
+        context.matches.AddRange(
+            new Match { MatchID = 1, LeagueId = 1, Season = "2024-2025", MatchDate = new DateTime(2024, 10, 1), HomeClubID = 1, AwayClubID = 2, HomeGoals = 2, AwayGoals = 0 },
+            new Match { MatchID = 2, LeagueId = 1, Season = "2024-2025", MatchDate = new DateTime(2024, 11, 5), HomeClubID = 2, AwayClubID = 3, HomeGoals = 1, AwayGoals = 1 },
+            new Match { MatchID = 3, LeagueId = 1, Season = "2024-2025", MatchDate = new DateTime(2024, 12, 1), HomeClubID = 3, AwayClubID = 1, HomeGoals = 0, AwayGoals = 3 },
+            new Match { MatchID = 4, LeagueId = 2, Season = "2024-2025", MatchDate = new DateTime(2024, 12, 2), HomeClubID = 4, AwayClubID = 4, HomeGoals = 4, AwayGoals = 1 }
+        );
+        await context.SaveChangesAsync();
+
+        var controller = new FootballController(context, new StubLeagueService([]), TestHelper.CreateMapper());
+
+        // Default ordering: newest first, league 1 only
+        var allResult = await controller.GetMatchesByLeagueId(1);
+        var allOk = Assert.IsType<OkObjectResult>(allResult.Result);
+        var allMatches = Assert.IsAssignableFrom<IEnumerable<LeagueMatchDto>>(allOk.Value).ToList();
+        Assert.Equal(3, allMatches.Count);
+        Assert.Equal(3, allMatches[0].matchID);
+        Assert.Equal("LIV", allMatches[0].homeAbbreviation);
+        Assert.Equal("ARS", allMatches[0].awayAbbreviation);
+
+        // Club filter
+        var clubResult = await controller.GetMatchesByLeagueId(1, clubId: 1);
+        var clubOk = Assert.IsType<OkObjectResult>(clubResult.Result);
+        var clubMatches = Assert.IsAssignableFrom<IEnumerable<LeagueMatchDto>>(clubOk.Value).ToList();
+        Assert.Equal(2, clubMatches.Count);
+
+        // Date filter
+        var dateResult = await controller.GetMatchesByLeagueId(1, date: new DateTime(2024, 11, 5));
+        var dateOk = Assert.IsType<OkObjectResult>(dateResult.Result);
+        var dateMatches = Assert.IsAssignableFrom<IEnumerable<LeagueMatchDto>>(dateOk.Value).ToList();
+        Assert.Single(dateMatches);
+        Assert.Equal(2, dateMatches[0].matchID);
+    }
 }

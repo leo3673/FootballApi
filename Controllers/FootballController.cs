@@ -93,6 +93,54 @@ namespace FootballApi.Controllers
 
             return Ok(matchDetailDtos);
         }
+        [HttpGet("GetMatchesByLeagueId")]
+        public async Task<ActionResult<IEnumerable<LeagueMatchDto>>> GetMatchesByLeagueId(
+            int leagueId,
+            int? clubId = null,
+            DateTime? date = null,
+            int take = 20)
+        {
+            int limit = Math.Clamp(take, 1, 200);
+
+            var query = _context.matches
+                .Include(m => m.HomeClub)
+                .Include(m => m.AwayClub)
+                .Where(m => m.LeagueId == leagueId);
+
+            if (clubId.HasValue)
+            {
+                query = query.Where(m => m.HomeClubID == clubId.Value || m.AwayClubID == clubId.Value);
+            }
+
+            if (date.HasValue)
+            {
+                var targetDate = date.Value.Date;
+                query = query.Where(m => m.MatchDate.HasValue && m.MatchDate.Value.Date == targetDate);
+            }
+
+            var matches = await query
+                .OrderByDescending(m => m.MatchDate)
+                .ThenByDescending(m => m.MatchID)
+                .Take(limit)
+                .Select(m => new LeagueMatchDto
+                {
+                    matchID = m.MatchID,
+                    matchDate = m.MatchDate,
+                    leagueId = m.LeagueId,
+                    season = m.Season,
+                    homeClubID = m.HomeClubID,
+                    homeClubName = m.HomeClub != null ? m.HomeClub.ClubName : string.Empty,
+                    homeAbbreviation = m.HomeClub != null ? m.HomeClub.Abbreviation : string.Empty,
+                    homeGoals = m.HomeGoals,
+                    awayClubID = m.AwayClubID,
+                    awayClubName = m.AwayClub != null ? m.AwayClub.ClubName : string.Empty,
+                    awayAbbreviation = m.AwayClub != null ? m.AwayClub.Abbreviation : string.Empty,
+                    awayGoals = m.AwayGoals
+                })
+                .ToListAsync();
+
+            return Ok(matches);
+        }
         [HttpGet("GetMatchGoalsByClubId")]
         public async Task<ActionResult<IEnumerable<GoalsPerMatchStatDto>>> GetMatchGoalsByClubId(int clubId, string season)
         {
