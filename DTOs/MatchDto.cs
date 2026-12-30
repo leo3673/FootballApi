@@ -39,4 +39,20 @@
         public string season { get; set; }
         public int wins { get; set; }
     }
+
+    public class LeagueMatchDto
+    {
+        public int matchID { get; set; }
+        public DateTime? matchDate { get; set; }
+        public int leagueId { get; set; }
+        public string? season { get; set; }
+        public int homeClubID { get; set; }
+        public string homeClubName { get; set; } = string.Empty;
+        public string homeAbbreviation { get; set; } = string.Empty;
+        public int homeGoals { get; set; }
+        public int awayClubID { get; set; }
+        public string awayClubName { get; set; } = string.Empty;
+        public string awayAbbreviation { get; set; } = string.Empty;
+        public int awayGoals { get; set; }
+    }
 }
